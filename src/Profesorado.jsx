@@ -6,6 +6,8 @@ const SISTEMAS = {
   adulto: ['blanca', 'azul', 'morada', 'marrón', 'negra'],
   infantil: ['blanca', 'gris', 'amarilla', 'naranja', 'verde'],
 }
+const SISTEMA_DE = { ninos: 'infantil', bjj: 'adulto' }
+const AREAS = { ninos: 'Niños', bjj: 'BJJ', mma: 'MMA' }
 
 function hoyISO() {
   const d = new Date()
@@ -25,7 +27,7 @@ function siguiente(a) {
   return null
 }
 
-function PasarLista({ session }) {
+function PasarLista({ session, area }) {
   const [fecha, setFecha] = useState(hoyISO())
   const [clases, setClases] = useState([])
   const [claseId, setClaseId] = useState('')
@@ -36,17 +38,18 @@ function PasarLista({ session }) {
   useEffect(() => {
     const d = new Date(fecha + 'T00:00:00')
     const weekday = ((d.getDay() + 6) % 7) + 1
-    supabase
+    let q = supabase
       .from('classes')
       .select('id, name, starts, ends')
       .eq('weekday', weekday)
       .eq('active', true)
       .order('starts')
-      .then(({ data }) => {
-        setClases(data || [])
-        setClaseId(data && data.length ? data[0].id : '')
-      })
-  }, [fecha])
+    if (area) q = q.eq('category', area)
+    q.then(({ data }) => {
+      setClases(data || [])
+      setClaseId(data && data.length ? data[0].id : '')
+    })
+  }, [fecha, area])
 
   async function cargar() {
     if (!claseId) {
@@ -100,7 +103,7 @@ function PasarLista({ session }) {
       <input id="p-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
 
       {clases.length === 0 ? (
-        <p className="suave">Ese día no hay clases.</p>
+        <p className="suave">Ese día no hay clases{area ? ' de tu área' : ''}.</p>
       ) : (
         <>
           <label htmlFor="p-clase">Clase</label>
@@ -133,17 +136,19 @@ function PasarLista({ session }) {
   )
 }
 
-function Alumnos({ session }) {
+function Alumnos({ session, area }) {
   const [lista, setLista] = useState([])
   const [mensaje, setMensaje] = useState(null)
 
   async function cargar() {
+    let q = supabase
+      .from('students')
+      .select('id, full_name, belt_system, belt, stripes')
+      .eq('active', true)
+      .order('full_name')
+    if (SISTEMA_DE[area]) q = q.eq('belt_system', SISTEMA_DE[area])
     const [{ data: al }, { data: pr }] = await Promise.all([
-      supabase
-        .from('students')
-        .select('id, full_name, belt_system, belt, stripes')
-        .eq('active', true)
-        .order('full_name'),
+      q,
       supabase.from('student_progress').select('student_id, classes_since_last, classes_total'),
     ])
     const prog = new Map((pr || []).map((p) => [p.student_id, p]))
@@ -158,7 +163,7 @@ function Alumnos({ session }) {
 
   useEffect(() => {
     cargar()
-  }, [])
+  }, [area])
 
   async function promocionar(a, sig) {
     if (!window.confirm(`¿Confirmas para ${a.full_name}: ${sig.texto}?`)) return
@@ -207,20 +212,38 @@ function Alumnos({ session }) {
   )
 }
 
-export default function Profesorado({ session }) {
+export default function Profesorado({ session, perfil }) {
   const [vista, setVista] = useState('lista')
+  const area = perfil.role === 'admin' ? null : perfil.teacher_area
+
+  if (perfil.role !== 'admin' && !area) {
+    return (
+      <section>
+        <h2>Profesorado</h2>
+        <p className="suave">
+          Tu cuenta todavía no tiene un área asignada (niños, BJJ o MMA). Pídeselo a la administración.
+        </p>
+      </section>
+    )
+  }
+
+  const veAlumnos = area !== 'mma'
+  const actual = veAlumnos ? vista : 'lista'
+
   return (
     <section>
-      <h2>Profesorado</h2>
-      <div className="dias">
-        <button type="button" className={vista === 'lista' ? 'dia activo' : 'dia'} onClick={() => setVista('lista')}>
-          Pasar lista
-        </button>
-        <button type="button" className={vista === 'alumnos' ? 'dia activo' : 'dia'} onClick={() => setVista('alumnos')}>
-          Alumnos
-        </button>
-      </div>
-      {vista === 'lista' ? <PasarLista session={session} /> : <Alumnos session={session} />}
+      <h2>Profesorado{area ? ` · ${AREAS[area]}` : ''}</h2>
+      {veAlumnos && (
+        <div className="dias">
+          <button type="button" className={actual === 'lista' ? 'dia activo' : 'dia'} onClick={() => setVista('lista')}>
+            Pasar lista
+          </button>
+          <button type="button" className={actual === 'alumnos' ? 'dia activo' : 'dia'} onClick={() => setVista('alumnos')}>
+            Alumnos
+          </button>
+        </div>
+      )}
+      {actual === 'lista' ? <PasarLista session={session} area={area} /> : <Alumnos session={session} area={area} />}
     </section>
   )
 }

@@ -42,3 +42,9 @@ select{margin-bottom:4px}
 .estado.atrasado{color:var(--acc)}
 .resumen{display:flex;gap:20px;margin:16px 0}
 .resumen strong{display:block;font-size:22px}
+.belt{display:flex;height:30px;border-radius:4px;overflow:hidden;border:1px solid var(--line);margin:10px 0}
+.belt .bar{flex:1}
+.belt .tab{width:90px;background:#111;display:flex;gap:5px;align-items:center;justify-content:center}
+.belt .tab i{width:7px;height:100%;background:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stats strong{display:block;font-size:24px;line-height:1.2}

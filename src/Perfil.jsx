@@ -1,0 +1,197 @@
+import { useEffect, useState } from 'react'
+import { supabase } from './supabase'
+
+const REQ = 30
+const COLORES = {
+  blanca: '#ececec',
+  azul: '#1e5bd8',
+  morada: '#7b3fb5',
+  marrón: '#6b4226',
+  negra: '#111111',
+  gris: '#8a8f98',
+  amarilla: '#f2c200',
+  naranja: '#f07d1a',
+  verde: '#2e9e4f',
+}
+const ORD = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º']
+
+function Cinturon({ belt, stripes }) {
+  return (
+    <div className="belt" role="img" aria-label={`Cinturón ${belt}, ${stripes} grados`}>
+      <span className="bar" style={{ background: COLORES[belt] || '#ececec' }} />
+      <span className="tab">
+        {Array.from({ length: stripes }, (_, i) => (
+          <i key={i} />
+        ))}
+      </span>
+    </div>
+  )
+}
+
+function fechaMes(iso) {
+  return new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
+}
+
+function textoPromo(p) {
+  return p.to_stripes > 0 ? `${ORD[p.to_stripes]} grado de cinturón ${p.to_belt}` : `Cinturón ${p.to_belt}`
+}
+
+function mensajeMotivacion(desde, mes) {
+  const falta = REQ - desde
+  if (falta <= 0) return '¡Has cumplido las clases para tu próximo grado! Habla con tu profesor.'
+  if (falta <= 5) return `¡Ya casi! Solo te faltan ${falta} clases.`
+  if (mes > 0) return `Llevas ${mes} ${mes === 1 ? 'clase' : 'clases'} este mes. ¡Sigue así!`
+  return 'Cada clase te acerca al siguiente grado. ¡Te esperamos en el tatami!'
+}
+
+function MisDatos({ session, perfil, onNombre }) {
+  const [nombre, setNombre] = useState(perfil.full_name || '')
+  const [telefono, setTelefono] = useState('')
+  const [mensaje, setMensaje] = useState(null)
+  const [guardando, setGuardando] = useState(false)
+
+  useEffect(() => {
+    supabase
+      .from('profiles')
+      .select('phone')
+      .eq('user_id', session.user.id)
+      .single()
+      .then(({ data }) => setTelefono(data?.phone || ''))
+  }, [session.user.id])
+
+  async function guardar(e) {
+    e.preventDefault()
+    setGuardando(true)
+    setMensaje(null)
+    const { error } = await supabase
+      .from('profiles')
+      .update({ full_name: nombre, phone: telefono || null })
+      .eq('user_id', session.user.id)
+    if (error) setMensaje({ tipo: 'error', texto: error.message })
+    else {
+      setMensaje({ tipo: 'ok', texto: 'Datos guardados.' })
+      onNombre(nombre)
+    }
+    setGuardando(false)
+  }
+
+  return (
+    <form onSubmit={guardar}>
+      <h2>Mis datos</h2>
+      <p className="suave">{session.user.email}</p>
+      <label htmlFor="d-nombre">Nombre y apellidos</label>
+      <input id="d-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
+      <label htmlFor="d-tel">Teléfono</label>
+      <input id="d-tel" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+      {mensaje && <p className={`aviso ${mensaje.tipo}`}>{mensaje.texto}</p>}
+      <button disabled={guardando}>Guardar datos</button>
+    </form>
+  )
+}
+
+export default function Perfil({ session, perfil, onNombre }) {
+  const [alumnos, setAlumnos] = useState(null)
+
+  useEffect(() => {
+    async function cargar() {
+      const { data: al } = await supabase
+        .from('students')
+        .select('id, full_name, belt, stripes, started_at')
+        .eq('family_id', session.user.id)
+        .eq('active', true)
+        .order('created_at')
+      const ids = (al || []).map((a) => a.id)
+      if (ids.length === 0) {
+        setAlumnos([])
+        return
+      }
+      const hoy = new Date()
+      const inicioMes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`
+      const [{ data: pr }, { data: asis }, { data: promo }] = await Promise.all([
+        supabase.from('student_progress').select('student_id, classes_since_last, classes_total').in('student_id', ids),
+        supabase.from('attendance').select('student_id').in('student_id', ids).gte('class_date', inicioMes),
+        supabase
+          .from('promotions')
+          .select('student_id, to_belt, to_stripes, promoted_at')
+          .in('student_id', ids)
+          .order('promoted_at', { ascending: false }),
+      ])
+      setAlumnos(
+        al.map((a) => {
+          const p = (pr || []).find((x) => x.student_id === a.id)
+          return {
+            ...a,
+            desde: Number(p?.classes_since_last ?? 0),
+            total: Number(p?.classes_total ?? 0),
+            mes: (asis || []).filter((x) => x.student_id === a.id).length,
+            historial: (promo || []).filter((x) => x.student_id === a.id),
+          }
+        })
+      )
+    }
+    cargar()
+  }, [session.user.id])
+
+  return (
+    <section>
+      <MisDatos session={session} perfil={perfil} onNombre={onNombre} />
+
+      <h2>Mi progreso</h2>
+      {alumnos === null && <p className="suave">Cargando…</p>}
+      {alumnos && alumnos.length === 0 && (
+        <p className="suave">Añade un alumno en «Mi familia» para ver aquí su cinturón y su progreso.</p>
+      )}
+      {alumnos &&
+        alumnos.map((a) => {
+          const pct = Math.min(100, Math.round((a.desde / REQ) * 100))
+          return (
+            <div className="clase" key={a.id}>
+              <h3>{a.full_name}</h3>
+              <div className="suave">
+                Cinturón {a.belt} · {a.stripes} {a.stripes === 1 ? 'grado' : 'grados'}
+              </div>
+              <Cinturon belt={a.belt} stripes={a.stripes} />
+
+              <div className="fila-clase suave">
+                <span>
+                  {a.desde} de {REQ} clases para el siguiente grado
+                </span>
+                <span>{pct}%</span>
+              </div>
+              <div className="barra">
+                <div style={{ width: `${pct}%` }} />
+              </div>
+              <p>{mensajeMotivacion(a.desde, a.mes)}</p>
+
+              <div className="stats">
+                <div>
+                  <strong>{a.mes}</strong>
+                  <span className="suave">clases este mes</span>
+                </div>
+                <div>
+                  <strong>{a.total}</strong>
+                  <span className="suave">clases en total</span>
+                </div>
+                <div>
+                  <strong>{a.historial.length}</strong>
+                  <span className="suave">promociones</span>
+                </div>
+              </div>
+              <p className="suave">Entrenando desde {fechaMes(a.started_at)}</p>
+
+              {a.historial.length > 0 && (
+                <>
+                  <strong>Historial</strong>
+                  {a.historial.map((h, i) => (
+                    <div className="suave" key={i}>
+                      {textoPromo(h)} · {fechaMes(h.promoted_at)}
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )
+        })}
+    </section>
+  )
+}
