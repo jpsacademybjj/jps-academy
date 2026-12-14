@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
-const REQ = 30
+import { reqPara } from './reglas'
 const SISTEMAS = {
   adulto: ['blanca', 'azul', 'morada', 'marrón', 'negra'],
   infantil: ['blanca', 'gris', 'amarilla', 'naranja', 'verde'],
@@ -192,12 +192,12 @@ function Alumnos({ session, area }) {
               Cinturón {a.belt} · {a.stripes} {a.stripes === 1 ? 'grado' : 'grados'} · {a.total} clases en total
             </div>
             <div className="barra">
-              <div style={{ width: `${Math.min(100, (a.desde / REQ) * 100)}%` }} />
+              <div style={{ width: `${Math.min(100, (a.desde / reqPara(a.belt_system)) * 100)}%` }} />
             </div>
             <div className="suave">
-              {a.desde} de {REQ} clases desde el último grado
+              {a.desde} de {reqPara(a.belt_system)} clases desde el último grado
             </div>
-            {a.desde >= REQ && <div className="listo">Lista para promoción</div>}
+            {a.desde >= reqPara(a.belt_system) && <div className="listo">Lista para promoción</div>}
             {sig ? (
               <button type="button" className="mini" onClick={() => promocionar(a, sig)}>
                 {sig.texto}

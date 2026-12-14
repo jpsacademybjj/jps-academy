@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { reqPara } from './reglas'
 
-const REQ = 30
 const COLORES = {
   blanca: '#ececec',
   azul: '#1e5bd8',
@@ -36,8 +36,8 @@ function textoPromo(p) {
   return p.to_stripes > 0 ? `${ORD[p.to_stripes]} grado de cinturón ${p.to_belt}` : `Cinturón ${p.to_belt}`
 }
 
-function mensajeMotivacion(desde, mes) {
-  const falta = REQ - desde
+function mensajeMotivacion(desde, mes, req) {
+  const falta = req - desde
   if (falta <= 0) return '¡Has cumplido las clases para tu próximo grado! Habla con tu profesor.'
   if (falta <= 5) return `¡Ya casi! Solo te faltan ${falta} clases.`
   if (mes > 0) return `Llevas ${mes} ${mes === 1 ? 'clase' : 'clases'} este mes. ¡Sigue así!`
@@ -96,7 +96,7 @@ export default function Perfil({ session, perfil, onNombre }) {
     async function cargar() {
       const { data: al } = await supabase
         .from('students')
-        .select('id, full_name, belt, stripes, started_at')
+        .select('id, full_name, belt, stripes, started_at, belt_system')
         .eq('family_id', session.user.id)
         .eq('active', true)
         .order('created_at')
@@ -109,7 +109,7 @@ export default function Perfil({ session, perfil, onNombre }) {
       const inicioMes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`
       const [{ data: pr }, { data: asis }, { data: promo }] = await Promise.all([
         supabase.from('student_progress').select('student_id, classes_since_last, classes_total').in('student_id', ids),
-        supabase.from('attendance').select('student_id').in('student_id', ids).gte('class_date', inicioMes),
+        supabase.from('attendance').select('student_id, class_date').in('student_id', ids).gte('class_date', inicioMes),
         supabase
           .from('promotions')
           .select('student_id, to_belt, to_stripes, promoted_at')
@@ -119,11 +119,14 @@ export default function Perfil({ session, perfil, onNombre }) {
       setAlumnos(
         al.map((a) => {
           const p = (pr || []).find((x) => x.student_id === a.id)
+          const diasMes = new Set(
+            (asis || []).filter((x) => x.student_id === a.id).map((x) => x.class_date)
+          )
           return {
             ...a,
             desde: Number(p?.classes_since_last ?? 0),
             total: Number(p?.classes_total ?? 0),
-            mes: (asis || []).filter((x) => x.student_id === a.id).length,
+            mes: diasMes.size,
             historial: (promo || []).filter((x) => x.student_id === a.id),
           }
         })
@@ -143,7 +146,8 @@ export default function Perfil({ session, perfil, onNombre }) {
       )}
       {alumnos &&
         alumnos.map((a) => {
-          const pct = Math.min(100, Math.round((a.desde / REQ) * 100))
+          const req = reqPara(a.belt_system)
+          const pct = Math.min(100, Math.round((a.desde / req) * 100))
           return (
             <div className="clase" key={a.id}>
               <h3>{a.full_name}</h3>
@@ -154,14 +158,15 @@ export default function Perfil({ session, perfil, onNombre }) {
 
               <div className="fila-clase suave">
                 <span>
-                  {a.desde} de {REQ} clases para el siguiente grado
+                  {a.desde} de {req} clases para el siguiente grado
                 </span>
                 <span>{pct}%</span>
               </div>
               <div className="barra">
                 <div style={{ width: `${pct}%` }} />
               </div>
-              <p>{mensajeMotivacion(a.desde, a.mes)}</p>
+              <p>{mensajeMotivacion(a.desde, a.mes, req)}</p>
+              <p className="suave">Cada día de entrenamiento cuenta una vez, aunque hagas dos clases.</p>
 
               <div className="stats">
                 <div>
