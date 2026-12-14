@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import Horario from './Horario'
 import Perfil from './Perfil'
@@ -12,18 +12,60 @@ export default function Home({ session }) {
   const [perfil, setPerfil] = useState(null)
   const [error, setError] = useState(null)
   const [vista, setVista] = useState('horario')
+  const [sinLeer, setSinLeer] = useState(0)
+  const [nuevosDesde, setNuevosDesde] = useState(null)
+  const vistoRef = useRef(null)
+  const vistaRef = useRef('horario')
+
+  const contar = useCallback(async () => {
+    if (!vistoRef.current || vistaRef.current === 'avisos') return
+    const { count } = await supabase
+      .from('announcements')
+      .select('id', { count: 'exact', head: true })
+      .gt('created_at', vistoRef.current)
+      .or(`created_by.is.null,created_by.neq.${session.user.id}`)
+    setSinLeer(count || 0)
+  }, [session.user.id])
 
   useEffect(() => {
     supabase
       .from('profiles')
-      .select('full_name, role, teacher_area')
+      .select('full_name, role, teacher_area, announcements_seen_at')
       .eq('user_id', session.user.id)
       .single()
       .then(({ data, error }) => {
-        if (error) setError(error.message)
-        else setPerfil(data)
+        if (error) {
+          setError(error.message)
+        } else {
+          setPerfil(data)
+          vistoRef.current = data.announcements_seen_at
+          setNuevosDesde(data.announcements_seen_at)
+          contar()
+        }
       })
-  }, [session.user.id])
+  }, [session.user.id, contar])
+
+  useEffect(() => {
+    const t = setInterval(contar, 60000)
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') contar()
+    }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', alVolver)
+    }
+  }, [contar])
+
+  async function abrir(clave) {
+    setVista(clave)
+    vistaRef.current = clave
+    if (clave === 'avisos') {
+      setSinLeer(0)
+      const { data } = await supabase.rpc('marcar_avisos_vistos')
+      if (data) vistoRef.current = data
+    }
+  }
 
   const esStaff = perfil && perfil.role !== 'familia'
   const esAdmin = perfil && perfil.role === 'admin'
@@ -50,9 +92,14 @@ export default function Home({ session }) {
             key={clave}
             type="button"
             className={vista === clave ? 'dia activo' : 'dia'}
-            onClick={() => setVista(clave)}
+            onClick={() => abrir(clave)}
           >
             {texto}
+            {clave === 'avisos' && sinLeer > 0 && (
+              <span className="punto" aria-label={`${sinLeer} avisos sin leer`}>
+                {sinLeer}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -63,7 +110,7 @@ export default function Home({ session }) {
       )}
       {vista === 'familia' && <Familia session={session} />}
       {vista === 'pagos' && <Pagos esAdmin={esAdmin} />}
-      {vista === 'avisos' && <Avisos esStaff={esStaff} session={session} />}
+      {vista === 'avisos' && <Avisos esStaff={esStaff} session={session} nuevosDesde={nuevosDesde} />}
       {vista === 'staff' && esStaff && <Profesorado session={session} perfil={perfil} />}
       {vista === 'usuarios' && esAdmin && <Usuarios session={session} />}
 
