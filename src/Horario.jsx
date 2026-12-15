@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+const NOMBRE_AREA = { ninos: 'Niños', bjj: 'BJJ', mma: 'MMA' }
 
 function fechaLocal(d) {
   const mes = String(d.getMonth() + 1).padStart(2, '0')
@@ -22,10 +23,10 @@ function proximosDias(n) {
   })
 }
 
-export default function Horario() {
+export default function Horario({ session, perfil }) {
   const dias = useMemo(() => proximosDias(7), [])
   const [dia, setDia] = useState(dias[0])
-  const [alumnos, setAlumnos] = useState([])
+  const [alumnos, setAlumnos] = useState(null)
   const [clases, setClases] = useState([])
   const [apuntados, setApuntados] = useState({})
   const [mias, setMias] = useState([])
@@ -36,11 +37,12 @@ export default function Horario() {
   useEffect(() => {
     supabase
       .from('students')
-      .select('id, full_name, belt_system')
+      .select('id, full_name, enrollments(area)')
+      .eq('family_id', session.user.id)
       .eq('active', true)
       .order('created_at')
       .then(({ data }) => setAlumnos(data || []))
-  }, [])
+  }, [session.user.id])
 
   async function cargarDia(d) {
     setCargando(true)
@@ -72,6 +74,10 @@ export default function Horario() {
     cargarDia(dia)
   }, [dia])
 
+  const esProfeDe = (c) =>
+    perfil?.role === 'admin' || (perfil?.role === 'profesor' && perfil?.teacher_area === c.category)
+  const elegiblesDe = (c) => (alumnos || []).filter((a) => a.enrollments.some((e) => e.area === c.category))
+
   async function reservar(clase, alumno) {
     setMensaje(null)
     const { data, error } = await supabase
@@ -79,10 +85,15 @@ export default function Horario() {
       .insert({ class_id: clase.id, student_id: alumno.id, class_date: dia.fecha })
       .select()
       .single()
-    if (error) setMensaje({ tipo: 'error', texto: error.message })
-    else if (data.status === 'espera')
+    if (error) {
+      const texto =
+        error.code === '42501' ? 'Ese alumno no está apuntado a la disciplina de esta clase.' : error.message
+      setMensaje({ tipo: 'error', texto })
+    } else if (data.status === 'espera') {
       setMensaje({ tipo: 'ok', texto: `La clase está llena: ${alumno.full_name} queda en lista de espera.` })
-    else setMensaje({ tipo: 'ok', texto: `${alumno.full_name} apuntado a ${clase.name}.` })
+    } else {
+      setMensaje({ tipo: 'ok', texto: `${alumno.full_name} apuntado a ${clase.name}.` })
+    }
     cargarDia(dia)
   }
 
@@ -116,55 +127,55 @@ export default function Horario() {
 
       {mensaje && <p className={`aviso ${mensaje.tipo}`}>{mensaje.texto}</p>}
 
-      {cargando ? (
+      {cargando || alumnos === null ? (
         <p className="suave">Cargando…</p>
       ) : clases.length === 0 ? (
         <p className="suave">Este día no hay clases.</p>
       ) : (
         clases.map((c) => {
+          const elegibles = elegiblesDe(c)
+          const ver = elegibles.length > 0 || esProfeDe(c)
           const nombres = apuntados[c.id] || []
           const llena = nombres.length >= c.capacity
-          const elegibles = alumnos.filter((a) =>
-            c.category === 'ninos' ? a.belt_system === 'infantil' : a.belt_system === 'adulto'
-          )
           return (
             <div className="clase" key={c.id}>
               <div className="fila-clase">
                 <strong>
                   {c.starts.slice(0, 5)}–{c.ends.slice(0, 5)} · {c.name}
                 </strong>
-                <span className="suave">
-                  {nombres.length}/{c.capacity}
-                </span>
+                <span className="suave">{ver ? `${nombres.length}/${c.capacity}` : NOMBRE_AREA[c.category]}</span>
               </div>
-              {llena && <p className="suave">Completa: las nuevas reservas pasan a lista de espera.</p>}
+              {ver && llena && <p className="suave">Completa: las nuevas reservas pasan a lista de espera.</p>}
 
-              {elegibles.length === 0 ? (
-                <p className="suave">
-                  {c.category === 'ninos'
-                    ? 'Añade un alumno infantil en Mi familia para reservar.'
-                    : 'Añade un alumno adulto en Mi familia para reservar.'}
-                </p>
-              ) : (
-                elegibles.map((a) => {
-                  const r = mias.find((x) => x.class_id === c.id && x.student_id === a.id)
-                  return r ? (
-                    <button key={a.id} type="button" className="mini sec" onClick={() => cancelar(r)}>
-                      {r.status === 'espera' ? 'En espera' : 'Apuntado'}: {a.full_name} · cancelar
-                    </button>
-                  ) : (
-                    <button key={a.id} type="button" className="mini" onClick={() => reservar(c, a)}>
-                      Apuntar a {a.full_name}
-                    </button>
+              {elegibles.length === 0
+                ? !ver && (
+                    <p className="suave">
+                      Esta clase es de {NOMBRE_AREA[c.category]} y ninguno de tus alumnos está apuntado a esa
+                      disciplina. Puedes cambiarlo en «Mi familia».
+                    </p>
                   )
-                })
-              )}
+                : elegibles.map((a) => {
+                    const r = mias.find((x) => x.class_id === c.id && x.student_id === a.id)
+                    return r ? (
+                      <button key={a.id} type="button" className="mini sec" onClick={() => cancelar(r)}>
+                        {r.status === 'espera' ? 'En espera' : 'Apuntado'}: {a.full_name} · cancelar
+                      </button>
+                    ) : (
+                      <button key={a.id} type="button" className="mini" onClick={() => reservar(c, a)}>
+                        Apuntar a {a.full_name}
+                      </button>
+                    )
+                  })}
 
-              <button type="button" className="mini enlace" onClick={() => setAbierta(abierta === c.id ? null : c.id)}>
-                {abierta === c.id ? 'Ocultar' : 'Ver'} quién va
-              </button>
-              {abierta === c.id && (
-                <p className="suave">{nombres.length ? nombres.join(', ') : 'Nadie todavía.'}</p>
+              {ver && (
+                <>
+                  <button type="button" className="mini enlace" onClick={() => setAbierta(abierta === c.id ? null : c.id)}>
+                    {abierta === c.id ? 'Ocultar' : 'Ver'} quién va
+                  </button>
+                  {abierta === c.id && (
+                    <p className="suave">{nombres.length ? nombres.join(', ') : 'Nadie todavía.'}</p>
+                  )}
+                </>
               )}
             </div>
           )

@@ -104,8 +104,7 @@ export default function Home({ session }) {
         ))}
       </div>
 
-      {vista === 'horario' && <Horario session={session} />}
-      {vista === 'perfil' && perfil && (
+      {vista === 'horario' && <Horario session={session} perfil={perfil} />}      {vista === 'perfil' && perfil && (
         <Perfil session={session} perfil={perfil} onNombre={(n) => setPerfil((p) => ({ ...p, full_name: n }))} />
       )}
       {vista === 'familia' && <Familia session={session} />}

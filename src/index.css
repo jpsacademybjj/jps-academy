@@ -49,3 +49,6 @@ select{margin-bottom:4px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .stats strong{display:block;font-size:24px;line-height:1.2}
 .punto{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:9px;background:var(--acc);color:#fff;font-size:12px;font-weight:600;line-height:18px;text-align:center}
+.belt .bar{position:relative}
+.belt .franja{position:absolute;left:0;right:0;top:36%;bottom:36%}
+.belt .tab.roja{background:#c8102e}
