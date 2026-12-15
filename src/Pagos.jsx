@@ -89,7 +89,26 @@ function PagosAdmin() {
     if (error) setMensaje({ tipo: 'error', texto: error.message })
     cargar()
   }
+  async function borrar(p) {
+    const aviso =
+      p.status === 'pagado'
+        ? `La cuota de ${p.students?.full_name} está marcada como pagada. ¿Seguro que quieres borrarla?`
+        : `¿Borrar la cuota de ${p.students?.full_name}?`
+    if (!window.confirm(aviso)) return
+    const { error } = await supabase.from('payments').delete().eq('id', p.id)
+    if (error) setMensaje({ tipo: 'error', texto: error.message })
+    cargar()
+  }
 
+  async function borrarSinCobrar() {
+    const n = pagos.filter((p) => p.status !== 'pagado').length
+    if (n === 0) return
+    if (!window.confirm(`¿Borrar las ${n} cuotas sin cobrar de ${nombreMes(`${mes}-01`)}? Las ya pagadas no se tocan.`)) return
+    const { error } = await supabase.from('payments').delete().eq('period', `${mes}-01`).neq('status', 'pagado')
+    if (error) setMensaje({ tipo: 'error', texto: error.message })
+    else setMensaje({ tipo: 'ok', texto: `Cuotas borradas: ${n}.` })
+    cargar()
+  }
   const cobrado = pagos.filter((p) => p.status === 'pagado').reduce((s, p) => s + Number(p.amount), 0)
   const porCobrar = pagos.filter((p) => p.status !== 'pagado').reduce((s, p) => s + Number(p.amount), 0)
 
