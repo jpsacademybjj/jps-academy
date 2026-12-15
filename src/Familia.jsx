@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
-
+import FotoAlumno from './FotoAlumno'
 const CINTURONES = {
   adulto: ['blanco', 'azul', 'morado', 'marrón', 'negro'],
   infantil: [
@@ -43,7 +43,7 @@ export default function Familia({ session }) {
   async function cargar() {
     const { data, error } = await supabase
       .from('students')
-      .select('id, full_name, belt, stripes, belt_system, enrollments(area)')
+            .select('id, full_name, belt, stripes, belt_system, photo_at, enrollments(area)')
       .eq('family_id', session.user.id)
       .eq('active', true)
       .order('created_at')
@@ -134,8 +134,10 @@ export default function Familia({ session }) {
         const conCinturon = areas.includes('bjj') || areas.includes('ninos')
         return (
           <div className="alumno" key={a.id}>
-            <strong>{a.full_name}</strong>
-            {conCinturon && (
+            <div className="fila-foto">
+              <FotoAlumno alumno={a} />
+              <strong>{a.full_name}</strong>
+            </div>            {conCinturon && (
               <div className="suave">
                 Cinturón {a.belt} · {a.stripes} {a.stripes === 1 ? 'grado' : 'grados'}
               </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { reqPara } from './reglas'
 import Cinturon from './Cinturon'
-
+import FotoAlumno from './FotoAlumno'
 const ORD = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º']
 
 function fechaMes(iso) {
@@ -73,8 +73,7 @@ export default function Perfil({ session, perfil, onNombre }) {
     async function cargar() {
       const { data: al } = await supabase
         .from('students')
-        .select('id, full_name, belt, stripes, started_at, belt_system')
-        .eq('family_id', session.user.id)
+        .select('id, full_name, belt, stripes, started_at, belt_system, photo_at')        .eq('family_id', session.user.id)
         .eq('active', true)
         .order('created_at')
       const ids = (al || []).map((a) => a.id)
@@ -127,6 +126,7 @@ export default function Perfil({ session, perfil, onNombre }) {
           const pct = Math.min(100, Math.round((a.desde / req) * 100))
           return (
             <div className="clase" key={a.id}>
+                            <FotoAlumno alumno={a} grande editable />
               <h3>{a.full_name}</h3>
               <div className="suave">
                 Cinturón {a.belt} · {a.stripes} {a.stripes === 1 ? 'grado' : 'grados'}
