@@ -1,32 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { reqPara } from './reglas'
+import Cinturon from './Cinturon'
 
-const COLORES = {
-  blanca: '#ececec',
-  azul: '#1e5bd8',
-  morada: '#7b3fb5',
-  marrón: '#6b4226',
-  negra: '#111111',
-  gris: '#8a8f98',
-  amarilla: '#f2c200',
-  naranja: '#f07d1a',
-  verde: '#2e9e4f',
-}
 const ORD = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º']
-
-function Cinturon({ belt, stripes }) {
-  return (
-    <div className="belt" role="img" aria-label={`Cinturón ${belt}, ${stripes} grados`}>
-      <span className="bar" style={{ background: COLORES[belt] || '#ececec' }} />
-      <span className="tab">
-        {Array.from({ length: stripes }, (_, i) => (
-          <i key={i} />
-        ))}
-      </span>
-    </div>
-  )
-}
 
 function fechaMes(iso) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
