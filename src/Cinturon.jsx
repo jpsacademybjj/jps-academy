@@ -10,14 +10,18 @@ const BASE = {
   negro: '#111111',
 }
 
+const ALIAS = { blanca: 'blanco', morada: 'morado', negra: 'negro', amarilla: 'amarillo' }
+const color = (nombre) => BASE[ALIAS[nombre] || nombre]
+
 export default function Cinturon({ belt, stripes }) {
-  const [base, franja] = belt.split(' y ')
+  const [base, franja] = belt.trim().toLowerCase().split(' y ')
+  const principal = ALIAS[base] || base
   return (
     <div className="belt" role="img" aria-label={`Cinturón ${belt}, ${stripes} grados`}>
-      <span className="bar" style={{ background: BASE[base] || '#ececec' }}>
-        {franja && <span className="franja" style={{ background: BASE[franja] }} />}
+      <span className="bar" style={{ background: color(base) || '#ececec' }}>
+        {franja && <span className="franja" style={{ background: color(franja) || '#111111' }} />}
       </span>
-      <span className={base === 'negro' ? 'tab roja' : 'tab'}>
+      <span className={principal === 'negro' ? 'tab roja' : 'tab'}>
         {Array.from({ length: stripes }, (_, i) => (
           <i key={i} />
         ))}

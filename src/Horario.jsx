@@ -30,8 +30,8 @@ export default function Horario({ session, perfil }) {
   const [clases, setClases] = useState([])
   const [apuntados, setApuntados] = useState({})
   const [mias, setMias] = useState([])
-  const [abierta, setAbierta] = useState(null)
   const [mensaje, setMensaje] = useState(null)
+  const [errorLista, setErrorLista] = useState(null)
   const [cargando, setCargando] = useState(true)
 
   useEffect(() => {
@@ -56,9 +56,11 @@ export default function Horario({ session, perfil }) {
     const rosters = await Promise.all(
       lista.map((c) => supabase.rpc('class_roster', { p_class_id: c.id, p_date: d.fecha }))
     )
+    const fallo = rosters.find((r) => r.error)
+    setErrorLista(fallo ? fallo.error.message : null)
     const mapa = {}
     lista.forEach((c, i) => {
-      mapa[c.id] = (rosters[i].data || []).map((r) => r.first_name)
+      mapa[c.id] = (rosters[i].data || []).map((r) => r.first_name).sort((x, y) => x.localeCompare(y))
     })
     const { data: res } = await supabase
       .from('bookings')
@@ -90,7 +92,7 @@ export default function Horario({ session, perfil }) {
         error.code === '42501' ? 'Ese alumno no está apuntado a la disciplina de esta clase.' : error.message
       setMensaje({ tipo: 'error', texto })
     } else if (data.status === 'espera') {
-      setMensaje({ tipo: 'ok', texto: `La clase está llena: ${alumno.full_name} queda en lista de espera.` })
+      setMensaje({ tipo: 'ok', texto: `${alumno.full_name} queda en lista de espera.` })
     } else {
       setMensaje({ tipo: 'ok', texto: `${alumno.full_name} apuntado a ${clase.name}.` })
     }
@@ -126,6 +128,7 @@ export default function Horario({ session, perfil }) {
       </div>
 
       {mensaje && <p className={`aviso ${mensaje.tipo}`}>{mensaje.texto}</p>}
+      {errorLista && <p className="aviso error">No se pudo cargar quién va: {errorLista}</p>}
 
       {cargando || alumnos === null ? (
         <p className="suave">Cargando…</p>
@@ -136,16 +139,14 @@ export default function Horario({ session, perfil }) {
           const elegibles = elegiblesDe(c)
           const ver = elegibles.length > 0 || esProfeDe(c)
           const nombres = apuntados[c.id] || []
-          const llena = nombres.length >= c.capacity
           return (
             <div className="clase" key={c.id}>
               <div className="fila-clase">
                 <strong>
                   {c.starts.slice(0, 5)}–{c.ends.slice(0, 5)} · {c.name}
                 </strong>
-                <span className="suave">{ver ? `${nombres.length}/${c.capacity}` : NOMBRE_AREA[c.category]}</span>
+                <span className="suave">{NOMBRE_AREA[c.category]}</span>
               </div>
-              {ver && llena && <p className="suave">Completa: las nuevas reservas pasan a lista de espera.</p>}
 
               {elegibles.length === 0
                 ? !ver && (
@@ -168,14 +169,9 @@ export default function Horario({ session, perfil }) {
                   })}
 
               {ver && (
-                <>
-                  <button type="button" className="mini enlace" onClick={() => setAbierta(abierta === c.id ? null : c.id)}>
-                    {abierta === c.id ? 'Ocultar' : 'Ver'} quién va
-                  </button>
-                  {abierta === c.id && (
-                    <p className="suave">{nombres.length ? nombres.join(', ') : 'Nadie todavía.'}</p>
-                  )}
-                </>
+                <p className="suave">
+                  {nombres.length ? `Van: ${nombres.join(', ')}` : 'Todavía no se ha apuntado nadie.'}
+                </p>
               )}
             </div>
           )
