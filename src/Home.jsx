@@ -7,6 +7,7 @@ import Avisos from './Avisos'
 import Pagos from './Pagos'
 import Profesorado from './Profesorado'
 import Usuarios from './Usuarios'
+import Tienda from './Tienda'
 
 export default function Home({ session }) {
   const [perfil, setPerfil] = useState(null)
@@ -76,6 +77,7 @@ export default function Home({ session }) {
     ['familia', 'Mi familia'],
     ['pagos', esAdmin ? 'Pagos' : 'Mis pagos'],
     ['avisos', 'Avisos'],
+        ['tienda', 'Equipación'],
   ]
   if (esStaff) pestanas.push(['staff', 'Profesorado'])
   if (esAdmin) pestanas.push(['usuarios', 'Usuarios'])
@@ -110,6 +112,7 @@ export default function Home({ session }) {
       {vista === 'familia' && <Familia session={session} />}
       {vista === 'pagos' && <Pagos esAdmin={esAdmin} />}
       {vista === 'avisos' && <Avisos esStaff={esStaff} session={session} nuevosDesde={nuevosDesde} />}
+            {vista === 'tienda' && <Tienda esAdmin={esAdmin} />}
       {vista === 'staff' && esStaff && <Profesorado session={session} perfil={perfil} />}
       {vista === 'usuarios' && esAdmin && <Usuarios session={session} />}
 

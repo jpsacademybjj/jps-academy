@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { reqPara, HITO_MMA } from './reglas'
 import Cinturon from './Cinturon'
 import FotoAlumno from './FotoAlumno'
+import Ranking from './Ranking'
 
 const ORD = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º']
 
@@ -159,14 +160,41 @@ function BloqueMma({ a }) {
   )
 }
 
+function PermisoRanking({ alumno, onCambio }) {
+  const [error, setError] = useState(null)
+
+  async function cambiar(valor) {
+    setError(null)
+    const { error } = await supabase.from('students').update({ ranking_ok: valor }).eq('id', alumno.id)
+    if (error) setError(error.message)
+    else onCambio(alumno.id, valor)
+  }
+
+  return (
+    <div>
+      <label className="casilla">
+        <input type="checkbox" checked={alumno.ranking_ok} onChange={(e) => cambiar(e.target.checked)} />
+        Aparecer en el ranking de la academia
+      </label>
+      <p className="suave">
+        Si lo activas, las familias de su misma disciplina verán su nombre, la inicial del apellido, su foto, su
+        cinturón y sus clases. Puedes quitarlo cuando quieras.
+      </p>
+      {error && <p className="aviso error">{error}</p>}
+    </div>
+  )
+}
+
 export default function Perfil({ session, perfil, onNombre }) {
   const [alumnos, setAlumnos] = useState(null)
+  const [selId, setSelId] = useState(null)
+  const [vista, setVista] = useState('actividad')
 
   useEffect(() => {
     async function cargar() {
       const { data: al } = await supabase
         .from('students')
-        .select('id, full_name, belt, stripes, started_at, belt_system, photo_at, enrollments(area)')
+        .select('id, full_name, belt, stripes, started_at, belt_system, photo_at, ranking_ok, enrollments(area)')
         .eq('family_id', session.user.id)
         .eq('active', true)
         .order('created_at')
@@ -186,30 +214,36 @@ export default function Perfil({ session, perfil, onNombre }) {
           .in('student_id', ids)
           .order('promoted_at', { ascending: false }),
       ])
-      setAlumnos(
-        al.map((a) => {
-          const p = (pr || []).find((x) => x.student_id === a.id)
-          const filas = (asis || []).filter((x) => x.student_id === a.id)
-          const dias = (esMma) =>
-            new Set(filas.filter((x) => (x.classes?.category === 'mma') === esMma).map((x) => x.class_date))
-          const bjj = dias(false)
-          const mma = dias(true)
-          const delMes = (conjunto) => [...conjunto].filter((d) => d >= inicioMes).length
-          return {
-            ...a,
-            areas: a.enrollments.map((e) => e.area),
-            desde: Number(p?.classes_since_last ?? 0),
-            totalBjj: bjj.size,
-            mesBjj: delMes(bjj),
-            totalMma: mma.size,
-            mesMma: delMes(mma),
-            historial: (promo || []).filter((x) => x.student_id === a.id),
-          }
-        })
-      )
+      const lista = al.map((a) => {
+        const p = (pr || []).find((x) => x.student_id === a.id)
+        const filas = (asis || []).filter((x) => x.student_id === a.id)
+        const dias = (esMma) =>
+          new Set(filas.filter((x) => (x.classes?.category === 'mma') === esMma).map((x) => x.class_date))
+        const bjj = dias(false)
+        const mma = dias(true)
+        const delMes = (conjunto) => [...conjunto].filter((d) => d >= inicioMes).length
+        return {
+          ...a,
+          areas: a.enrollments.map((e) => e.area),
+          desde: Number(p?.classes_since_last ?? 0),
+          totalBjj: bjj.size,
+          mesBjj: delMes(bjj),
+          totalMma: mma.size,
+          mesMma: delMes(mma),
+          historial: (promo || []).filter((x) => x.student_id === a.id),
+        }
+      })
+      setAlumnos(lista)
+      setSelId(lista[0].id)
     }
     cargar()
   }, [session.user.id])
+
+  function cambiarRanking(id, valor) {
+    setAlumnos((lista) => lista.map((a) => (a.id === id ? { ...a, ranking_ok: valor } : a)))
+  }
+
+  const sel = alumnos ? alumnos.find((a) => a.id === selId) : null
 
   return (
     <section>
@@ -220,16 +254,48 @@ export default function Perfil({ session, perfil, onNombre }) {
       {alumnos && alumnos.length === 0 && (
         <p className="suave">Añade un alumno en «Mi familia» para ver aquí su cinturón y su progreso.</p>
       )}
-      {alumnos &&
-        alumnos.map((a) => (
-          <div className="clase" key={a.id}>
-            <FotoAlumno alumno={a} grande editable />
-            <h3>{a.full_name}</h3>
-            {(a.areas.includes('bjj') || a.areas.includes('ninos')) && <BloqueCinturon a={a} />}
-            {a.areas.includes('mma') && <BloqueMma a={a} />}
-            <p className="suave">Entrenando desde {fechaMes(a.started_at)}</p>
+
+      {sel && (
+        <>
+          {alumnos.length > 1 && (
+            <div className="selector">
+              {alumnos.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={a.id === sel.id ? 'avatar-btn activo' : 'avatar-btn'}
+                  aria-label={a.full_name}
+                  onClick={() => setSelId(a.id)}
+                >
+                  <FotoAlumno alumno={a} />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <h3>{sel.full_name}</h3>
+          <div className="dias">
+            <button type="button" className={vista === 'actividad' ? 'dia activo' : 'dia'} onClick={() => setVista('actividad')}>
+              Actividad
+            </button>
+            <button type="button" className={vista === 'ranking' ? 'dia activo' : 'dia'} onClick={() => setVista('ranking')}>
+              Ranking
+            </button>
           </div>
-        ))}
+
+          {vista === 'actividad' ? (
+            <div className="clase" key={sel.id}>
+              <FotoAlumno alumno={sel} grande editable />
+              {(sel.areas.includes('bjj') || sel.areas.includes('ninos')) && <BloqueCinturon a={sel} />}
+              {sel.areas.includes('mma') && <BloqueMma a={sel} />}
+              <p className="suave">Entrenando desde {fechaMes(sel.started_at)}</p>
+              <PermisoRanking alumno={sel} onCambio={cambiarRanking} />
+            </div>
+          ) : (
+            <Ranking key={sel.id} alumno={sel} propios={alumnos.map((a) => a.id)} />
+          )}
+        </>
+      )}
     </section>
   )
 }
