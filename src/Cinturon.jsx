@@ -13,6 +13,10 @@ const BASE = {
 const ALIAS = { blanca: 'blanco', morada: 'morado', negra: 'negro', amarilla: 'amarillo' }
 const color = (nombre) => BASE[ALIAS[nombre] || nombre]
 
+export function colorBase(belt) {
+  return color(belt.trim().toLowerCase().split(' y ')[0]) || '#ececec'
+}
+
 export default function Cinturon({ belt, stripes }) {
   const [base, franja] = belt.trim().toLowerCase().split(' y ')
   const principal = ALIAS[base] || base
