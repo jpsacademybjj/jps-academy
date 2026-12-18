@@ -53,7 +53,7 @@ export default function Ranking({ alumno, propios }) {
     return () => {
       vivo = false
     }
-  }, [area, periodo, alumno.ranking_ok])
+    }, [area, periodo, alumno.image_consent])
 
   const top = (filas || []).slice(0, 3)
   const resto = (filas || []).slice(3)
@@ -89,7 +89,7 @@ export default function Ranking({ alumno, propios }) {
         ))}
       </select>
 
-      {!alumno.ranking_ok && (
+            {!alumno.ranking_ok && (
         <p className="aviso">
           {alumno.full_name} no aparece en el ranking. Puedes activarlo en la pestaña Actividad.
         </p>

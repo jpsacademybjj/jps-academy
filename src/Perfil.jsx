@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { reqPara, HITO_MMA } from './reglas'
 import Cinturon from './Cinturon'
 import FotoAlumno from './FotoAlumno'
+import PermisoFoto from './PermisoFoto'
 import Ranking from './Ranking'
 
 const ORD = ['', '1.er', '2.º', '3.er', '4.º', '5.º', '6.º']
@@ -165,7 +166,7 @@ function PermisoRanking({ alumno, onCambio }) {
 
   async function cambiar(valor) {
     setError(null)
-    const { error } = await supabase.from('students').update({ ranking_ok: valor }).eq('id', alumno.id)
+    const { error } = await supabase.from('students').update({ image_consent: valor }).eq('id', alumno.id)
     if (error) setError(error.message)
     else onCambio(alumno.id, valor)
   }
@@ -173,7 +174,7 @@ function PermisoRanking({ alumno, onCambio }) {
   return (
     <div>
       <label className="casilla">
-        <input type="checkbox" checked={alumno.ranking_ok} onChange={(e) => cambiar(e.target.checked)} />
+        <input type="checkbox" checked={alumno.image_consent} onChange={(e) => cambiar(e.target.checked)} />
         Aparecer en el ranking de la academia
       </label>
       <p className="suave">
@@ -194,7 +195,7 @@ export default function Perfil({ session, perfil, onNombre }) {
     async function cargar() {
       const { data: al } = await supabase
         .from('students')
-        .select('id, full_name, belt, stripes, started_at, belt_system, photo_at, ranking_ok, enrollments(area)')
+        .select('id, full_name, belt, stripes, started_at, belt_system, photo_at, image_consent, enrollments(area)')
         .eq('family_id', session.user.id)
         .eq('active', true)
         .order('created_at')
@@ -240,7 +241,7 @@ export default function Perfil({ session, perfil, onNombre }) {
   }, [session.user.id])
 
   function cambiarRanking(id, valor) {
-    setAlumnos((lista) => lista.map((a) => (a.id === id ? { ...a, ranking_ok: valor } : a)))
+    setAlumnos((lista) => lista.map((a) => (a.id === id ? { ...a, image_consent: valor } : a)))
   }
 
   const sel = alumnos ? alumnos.find((a) => a.id === selId) : null
@@ -289,7 +290,7 @@ export default function Perfil({ session, perfil, onNombre }) {
               {(sel.areas.includes('bjj') || sel.areas.includes('ninos')) && <BloqueCinturon a={sel} />}
               {sel.areas.includes('mma') && <BloqueMma a={sel} />}
               <p className="suave">Entrenando desde {fechaMes(sel.started_at)}</p>
-              <PermisoRanking alumno={sel} onCambio={cambiarRanking} />
+              <PermisoFoto alumno={sel} onCambio={cambiarRanking} />
             </div>
           ) : (
             <Ranking key={sel.id} alumno={sel} propios={alumnos.map((a) => a.id)} />

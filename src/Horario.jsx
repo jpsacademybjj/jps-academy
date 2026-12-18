@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import FotoAlumno from './FotoAlumno'
 
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const NOMBRE_AREA = { ninos: 'Niños', bjj: 'BJJ', mma: 'MMA' }
@@ -30,6 +31,7 @@ export default function Horario({ session, perfil }) {
   const [clases, setClases] = useState([])
   const [apuntados, setApuntados] = useState({})
   const [mias, setMias] = useState([])
+  const [abierta, setAbierta] = useState(null)
   const [mensaje, setMensaje] = useState(null)
   const [errorLista, setErrorLista] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -60,7 +62,7 @@ export default function Horario({ session, perfil }) {
     setErrorLista(fallo ? fallo.error.message : null)
     const mapa = {}
     lista.forEach((c, i) => {
-      mapa[c.id] = (rosters[i].data || []).map((r) => r.first_name).sort((x, y) => x.localeCompare(y))
+      mapa[c.id] = rosters[i].data || []
     })
     const { data: res } = await supabase
       .from('bookings')
@@ -138,7 +140,7 @@ export default function Horario({ session, perfil }) {
         clases.map((c) => {
           const elegibles = elegiblesDe(c)
           const ver = elegibles.length > 0 || esProfeDe(c)
-          const nombres = apuntados[c.id] || []
+          const quien = apuntados[c.id] || []
           return (
             <div className="clase" key={c.id}>
               <div className="fila-clase">
@@ -168,10 +170,39 @@ export default function Horario({ session, perfil }) {
                     )
                   })}
 
-              {ver && (
+              {ver && c.category === 'ninos' && (
                 <p className="suave">
-                  {nombres.length ? `Van: ${nombres.join(', ')}` : 'Todavía no se ha apuntado nadie.'}
+                  {quien.length
+                    ? `Van: ${quien.map((q) => q.nombre).join(', ')}`
+                    : 'Todavía no se ha apuntado nadie.'}
                 </p>
+              )}
+
+              {ver && c.category !== 'ninos' && (
+                <>
+                  <div>
+                    <button
+                      type="button"
+                      className="mini enlace"
+                      onClick={() => setAbierta(abierta === c.id ? null : c.id)}
+                    >
+                      {abierta === c.id ? 'Ocultar quién va' : 'Ver quién va'}
+                    </button>
+                  </div>
+                  {abierta === c.id && (
+                    <div className="lista-van">
+                      {quien.length === 0 && <p className="suave">Todavía no se ha apuntado nadie.</p>}
+                      {quien.map((q, i) => (
+                        <div className="fila-van" key={q.foto_id || `${q.nombre}-${i}`}>
+                          <FotoAlumno
+                            alumno={{ id: q.foto_id || 'sin-foto', full_name: q.nombre, photo_at: q.photo_at }}
+                          />
+                          <span>{q.nombre}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )

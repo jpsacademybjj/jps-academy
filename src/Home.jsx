@@ -8,6 +8,7 @@ import Pagos from './Pagos'
 import Profesorado from './Profesorado'
 import Usuarios from './Usuarios'
 import Tienda from './Tienda'
+import Icono from './Icono'
 
 export default function Home({ session }) {
   const [perfil, setPerfil] = useState(null)
@@ -96,7 +97,8 @@ export default function Home({ session }) {
             className={vista === clave ? 'dia activo' : 'dia'}
             onClick={() => abrir(clave)}
           >
-            {texto}
+            <Icono clave={clave} />
+            <span>{texto}</span>
             {clave === 'avisos' && sinLeer > 0 && (
               <span className="punto" aria-label={`${sinLeer} avisos sin leer`}>
                 {sinLeer}

@@ -236,7 +236,7 @@ export default function Familia({ session }) {
 
         <label className="casilla">
           <input type="checkbox" checked={form.image_consent} onChange={(e) => cambiar('image_consent', e.target.checked)} />
-          Autorizo el uso de imágenes del alumno en las redes de la academia
+          Autorizo el uso de la foto del alumno en la app (ranking y listas de clase) y de imágenes en las redes de la academia
         </label>
 
         <button disabled={guardando}>Registrar alumno</button>

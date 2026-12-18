@@ -73,4 +73,14 @@ select{margin-bottom:4px}
 .punto-cinturon{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:1px solid var(--line)}
 .fila-rank{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .fila-rank.mio{font-weight:600}
-.btn-enlace{display:inline-block;margin:8px 8px 0 0;padding:9px 16px;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}
+.tarjeta > h1{height:56px;margin:0 0 8px;font-size:0;color:transparent;background:url('/pwa-512.png') no-repeat center / contain}
+.pestanas{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pestanas button.dia{grid-column:span 2;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;font-size:12px;font-weight:600;line-height:1.15}
+.pestanas button.dia:last-child:nth-child(3n+2),
+.pestanas button.dia:nth-last-child(2):nth-child(3n+1){grid-column:span 3}
+.pestanas button.dia:last-child:nth-child(3n+1){grid-column:1 / -1}
+.icono{width:20px;height:20px;flex:none}
+.pestanas .punto{position:absolute;top:3px;right:10px;margin:0}
+.lista-van{margin-top:4px}
+.fila-van{display:flex;align-items:center;gap:12px;padding:8px 0}
+.fila-van .foto{width:44px;height:44px;font-size:15px}
